@@ -1,15 +1,28 @@
-import { extractSummary } from "./render.ts";
+import { extractSummary, kindOf, kindLabel, TEXTUAL, type Kind } from "./render.ts";
 import { join } from "node:path";
 import { rename } from "node:fs/promises";
 
-type ReadDoc = (absFile: string) => Promise<string>;
+function fmtBytes(n: number): string {
+  if (!n || n < 1024) return `${n || 0} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
 
-export async function buildState(config: any, readDoc: ReadDoc, prior: any | null, queuedTasks: any[] = []) {
-  const docs = await Promise.all(
-    config.docs.map(async (d: any) => {
+export async function buildState(config: any, root: string, prior: any | null, queuedTasks: any[] = []) {
+  const items = await Promise.all(
+    (config.items ?? config.docs ?? []).map(async (d: any) => {
+      const kind: Kind = d.kind ?? kindOf(d.file);
+      const ext = (d.file.split(".").pop() ?? "").toLowerCase();
+      const f = Bun.file(join(root, d.file));
       let summary = "";
-      try { summary = extractSummary(await readDoc(d.file)); } catch { summary = "(could not read doc)"; }
-      return { slug: d.slug, title: d.title, category: d.category, file: d.file, summary };
+      if (TEXTUAL.has(kind)) {
+        try { summary = kind === "markdown" || kind === "text" ? extractSummary(await f.text()) : kindLabel(kind, ext); }
+        catch { summary = "(could not read file)"; }
+      } else {
+        let size = 0; try { size = f.size; } catch {}
+        summary = `${kindLabel(kind, ext)}${size ? ` · ${fmtBytes(size)}` : ""}`;
+      }
+      return { slug: d.slug, title: d.title, category: d.category, file: d.file, kind, summary };
     }),
   );
   const priorTasks = prior?.tasks ?? [];
@@ -22,7 +35,7 @@ export async function buildState(config: any, readDoc: ReadDoc, prior: any | nul
     branding: config.branding ?? { eyebrow: "", heading: config.title },
     theme: config.theme ?? null,
     categories: config.categories,
-    docs,
+    items,
     decisions: config.decisions ?? [],
     open_questions: prior?.open_questions ?? config.open_questions ?? [],
     diagram_edges: config.diagram?.edges ?? [],
@@ -35,14 +48,13 @@ export async function buildState(config: any, readDoc: ReadDoc, prior: any | nul
 if (import.meta.main) {
   const DIR = import.meta.dir;
   const config = await Bun.file(`${DIR}/companion.config.json`).json();
-  const root = join(DIR, config.docsRootRel ?? "..");        // companion/ -> docs root (configurable)
-  const readDoc: ReadDoc = (f) => Bun.file(join(root, f)).text();
+  const root = join(DIR, config.rootRel ?? config.docsRootRel ?? "..");   // companion/ -> project root (configurable)
   const priorFile = Bun.file(`${DIR}/board-state.json`);
   const prior = (await priorFile.exists()) ? await priorFile.json().catch(() => null) : null;
   const tasksFile = Bun.file(`${DIR}/tasks.json`);
   const queued = (await tasksFile.exists()) ? await tasksFile.json().catch(() => []) : [];
-  const state = await buildState(config, readDoc, prior, queued);
+  const state = await buildState(config, root, prior, queued);
   await Bun.write(`${DIR}/board-state.json.tmp`, JSON.stringify(state, null, 2));
   await rename(`${DIR}/board-state.json.tmp`, `${DIR}/board-state.json`); // atomic rename (Bun.write copies, not renames)
-  console.log(`board-state.json built · ${state.docs.length} docs · ${state.decisions.length} decisions`);
+  console.log(`board-state.json built · ${state.items.length} items · ${state.decisions.length} decisions`);
 }

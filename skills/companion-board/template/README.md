@@ -1,6 +1,6 @@
 # Companion Board
 
-Local planning UI for this project. Renders the doc set, tracks decisions, and lets you dispatch typed tasks to a running Claude Code session.
+Local planning UI for this project. Renders the project's files (markdown, text, code, CSV, spreadsheets, PDFs, images), tracks decisions, and lets you dispatch typed tasks to a running Claude Code session.
 
 ## Run
 ```bash
@@ -12,7 +12,7 @@ Open the printed URL. A `SessionStart` hook also starts it automatically each se
 
 ## Configure
 Everything is driven by `companion.config.json`:
-- `docs` / `categories` — the doc set and its grouping (paths are relative to `docsRootRel`).
+- `items` / `categories` — the project files (each with a `kind`) and their grouping (paths are relative to `rootRel`).
 - `decisions` / `open_questions` — the trackers shown on Overview.
 - `diagram.edges` — pairs of decision IDs that draw the live decision-flow diagram (omit/empty to hide it).
 - `theme` — `tokens` (CSS custom properties), `fonts` (display/body/mono + a Google Fonts href), `sharpEdges` (true = zero border-radius).

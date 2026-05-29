@@ -1,8 +1,23 @@
 # Companion Board
 
-A Claude Code **plugin** that scaffolds a live local planning companion for *any* repository's doc set.
+A Claude Code **plugin** that scaffolds a live local planning companion for *any* project.
 
-Open a folder of markdown docs as an interactive board: rendered docs with summaries and a category tree, a decision log + open questions on an Overview dashboard (live decision-flow diagram + task kanban), and per-section **Submit** boxes that dispatch typed tasks (note / comment / edit-doc / research / design-change / decision) to a running Claude Code session, which acts on them and writes results back **live**.
+It's a **project companion**, not a doc viewer — open a folder of *anything* as an interactive planning board. The project can be a codebase, a research pile, a real-life project (leases, photos, comparison sheets), a planning effort, or any mix. The board renders whatever the project is made of: **markdown, plain text, source code, CSV, Excel/spreadsheets, PDFs, and images**, with summaries and a category tree. An Overview dashboard tracks a decision log + open questions (live decision-flow diagram + task kanban), and per-item **Submit** boxes dispatch typed tasks (note / comment / edit / research / design-change / decision) to a running Claude Code session, which acts on them and writes results back **live**.
+
+### Supported file kinds
+
+| Kind | Files | Rendered as |
+|---|---|---|
+| markdown | `.md` `.mdx` | server-rendered HTML |
+| text | `.txt` `.rst` `.log` | plain |
+| code | `.ts` `.py` `.go` `.sql` `.json` `.yaml` … | syntax-highlighted |
+| csv | `.csv` `.tsv` | table |
+| sheet | `.xlsx` `.xls` `.ods` | table (SheetJS, client-side) |
+| pdf | `.pdf` | inline `<iframe>` |
+| image | `.png` `.jpg` `.svg` `.webp` … | inline `<img>` |
+| binary | anything else | download link |
+
+Discovery grabs *planning artifacts* by default (docs/text/csv/sheets/pdf/images); pass `--code` to include source files too, or pin specific files at confirm time — the renderer handles every kind regardless.
 
 ## Principle
 
@@ -17,10 +32,10 @@ cd companion-board/channel && bun install && cd ..   # channel MCP server deps (
 ```
 Then register it as a Claude Code plugin (via your marketplace, or for local dev point Claude at this dir). The channel is a research-preview feature — attach it with `claude --channels plugin:companion-board` (or `--dangerously-load-development-channels server:companion_channel` during development). The scaffolded board itself works without the channel; submits then drain via the SessionStart hook.
 
-Then, in any repo, ask Claude: *"set up a companion board for this project's docs"* (or invoke the `companion-board` skill). It will:
-1. **Probe** the repo — discover the doc set, infer ordering + categories, sniff branding.
-2. **Confirm + theme** — you review the doc list and the theme is mapped from the project's brand tokens.
-3. **Scaffold** `<docsRoot>/companion/` and start the board at `http://localhost:4318`.
+Then, in any project, ask Claude: *"set up a companion board for this project"* (or invoke the `companion-board` skill). It will:
+1. **Probe** the project — discover its files (any kind), infer ordering + categories, sniff branding.
+2. **Confirm + theme** — you review the file list and the theme is mapped from the project's brand tokens.
+3. **Scaffold** `<root>/companion/` and start the board at `http://localhost:4318`.
 
 ## Layout
 

@@ -1,7 +1,7 @@
 {
   "name": "companion-board",
   "version": "0.1.0",
-  "description": "Scaffold a live local planning companion for any repo's doc set — renders docs + tracks decisions + dispatches typed tasks to a running Claude Code session. Dumb-mirror Bun server, session is the brain.",
+  "description": "Scaffold a live local planning companion for any project — renders the project's files of any kind (markdown, code, CSV, spreadsheets, PDFs, images) + tracks decisions + dispatches typed tasks to a running Claude Code session. Dumb-mirror Bun server, session is the brain.",
   "skills": [
     { "name": "companion-board", "path": "skills/companion-board/SKILL.md" }
   ],

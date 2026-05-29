@@ -91,13 +91,15 @@ function kanbanHTML() {
   const lane = (k, label) => `<div class="lane"><h3>${label}</h3>${(cols[k] || []).map((t) => `<div class="task is-${esc(t.type)}"><span class="ttype">${esc(t.type)}</span>${esc(t.body)}${t.result ? `<div class="result">${esc(t.result)}</div>` : ""}</div>`).join("")}</div>`;
   return `<div class="card kanban">${lane("queued", "Queued")}${lane("working", "🏗️ Working")}${lane("done", "✅ Done")}</div>`;
 }
+const KIND_ICON = { markdown: "📄", text: "📃", code: "📐", csv: "📊", sheet: "📊", pdf: "📕", image: "🖼️", binary: "📦" };
 function docsHTML() {
+  const items = state.items || state.docs || [];
   const byCat = {};
-  state.docs.forEach((d) => (byCat[d.category] ??= []).push(d));
-  const tree = (state.categories || []).map((c) => `<div class="cat"><h4>${esc(c)}</h4>${(byCat[c] || []).map((d) => `<button class="docitem" data-slug="${esc(d.slug)}">${esc(d.title)}<span class="sum">${esc(d.summary)}</span></button>`).join("")}</div>`).join("");
+  items.forEach((d) => (byCat[d.category] ??= []).push(d));
+  const tree = (state.categories || []).map((c) => `<div class="cat"><h4>${esc(c)}</h4>${(byCat[c] || []).map((d) => `<button class="docitem" data-slug="${esc(d.slug)}" data-kind="${esc(d.kind || "markdown")}"><span class="kico">${KIND_ICON[d.kind] || "📄"}</span>${esc(d.title)}<span class="sum">${esc(d.summary)}</span></button>`).join("")}</div>`).join("");
   return `<section id="docs" class="pane ${$("#docs").classList.contains("active") ? "active" : ""}">
     <aside class="rail">${tree}</aside>
-    <article id="docview" class="docview"><div class="empty">Select a document.</div></article>
+    <article id="docview" class="docview"><div class="empty">Select a file.</div></article>
     <aside class="submit-rail" id="submit-rail"></aside>
   </section>`;
 }
@@ -112,15 +114,66 @@ import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.mi
 import hljs from "https://cdn.jsdelivr.net/npm/highlight.js@11/+esm";
 mermaid.initialize({ startOnLoad: false, theme: "neutral" });
 
-// load a doc's rendered HTML into the centre pane (delegated click)
+// open an artifact in the centre pane, rendered per its kind (delegated click)
 document.addEventListener("click", async (e) => {
   const b = e.target.closest(".docitem"); if (!b) return;
-  const view = $("#docview"); view.innerHTML = `<div class="empty">Loading…</div>`;
-  const html = await (await fetch(`/docs/${b.dataset.slug}`)).text();
-  view.innerHTML = html;
-  view.querySelectorAll("pre code").forEach((el) => hljs.highlightElement(el));
+  await openItem(b.dataset.slug, b.dataset.kind || "markdown");
   renderSubmitRail(b.dataset.slug);
 });
+
+async function openItem(slug, kind) {
+  const view = $("#docview");
+  view.innerHTML = `<div class="empty">Loading…</div>`;
+  try {
+    if (kind === "markdown") {
+      view.innerHTML = await (await fetch(`/render/${slug}`)).text();
+      view.querySelectorAll("pre code").forEach((el) => hljs.highlightElement(el));
+    } else if (kind === "code" || kind === "text") {
+      const txt = await (await fetch(`/raw/${slug}`)).text();
+      const pre = document.createElement("pre"); const code = document.createElement("code");
+      code.textContent = txt; pre.appendChild(code); view.innerHTML = ""; view.appendChild(pre);
+      if (kind === "code") hljs.highlightElement(code);
+    } else if (kind === "csv") {
+      const txt = await (await fetch(`/raw/${slug}`)).text();
+      view.innerHTML = csvToTable(txt);
+    } else if (kind === "sheet") {
+      const XLSX = await import("https://cdn.sheetjs.com/xlsx-latest/package/xlsx.mjs");
+      const buf = await (await fetch(`/raw/${slug}`)).arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      view.innerHTML = wb.SheetNames.map(
+        (n) => `<h3>${esc(n)}</h3><div class="sheet-wrap">${XLSX.utils.sheet_to_html(wb.Sheets[n])}</div>`,
+      ).join("");
+    } else if (kind === "image") {
+      view.innerHTML = `<img class="artifact-img" src="/raw/${slug}" alt="${esc(slug)}" />`;
+    } else if (kind === "pdf") {
+      view.innerHTML = `<iframe class="artifact-pdf" src="/raw/${slug}" title="${esc(slug)}"></iframe>`;
+    } else {
+      view.innerHTML = `<div class="empty">Binary file — <a href="/raw/${slug}" download>download to view</a></div>`;
+    }
+  } catch (err) {
+    view.innerHTML = `<div class="empty">Could not open this file: ${esc(String(err))}</div>`;
+  }
+}
+
+// minimal RFC-4180-ish CSV parser → HTML table (handles quoted fields + embedded commas/quotes)
+function csvToTable(text) {
+  const rows = []; let row = [], field = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(field); rows.push(row); row = []; field = ""; }
+    else field += c;
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  if (!rows.length) return `<div class="empty">Empty CSV.</div>`;
+  const head = `<thead><tr>${rows[0].map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>`;
+  const body = rows.slice(1).map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+  return `<table>${head}<tbody>${body}</tbody></table>`;
+}
 
 // --- live decision diagram: built from state, rendered ONCE, then only node classes patched on status change ---
 let diagramRendered = false;

@@ -1,30 +1,43 @@
 #!/usr/bin/env bun
 /**
- * Companion Board — scaffold engine (repo-agnostic).
+ * Companion Board — scaffold engine (repo-agnostic, any file type).
  *
- *   bun scaffold.ts probe [docsRoot]            → print a proposed companion.config.json (no writes)
- *   bun scaffold.ts apply <docsRoot> <cfgPath>  → copy template into <docsRoot>/companion/, write config, install, build state
+ *   bun scaffold.ts probe [root] [--code] [--max=N]   → print a proposed companion.config.json (no writes)
+ *   bun scaffold.ts apply <root> <cfgPath>            → copy template into <root>/companion/, write config, build
  *
- * "Discover once, persist recipe": probe proposes a config; the user/session confirms or edits it;
- * apply writes it and never re-guesses. Heuristics are best-effort — confirmation is expected.
+ * A project companion, not a doc viewer: it renders whatever a project is made of — markdown,
+ * text, code, CSV, spreadsheets, PDFs, images. Probe proposes a config; the user/session confirms
+ * or edits it; apply writes it and never re-guesses ("discover once, persist recipe").
+ *
+ * By default probe collects PLANNING artifacts (docs/text/csv/sheets/pdf/images) but NOT every
+ * source file — a planning board flooded with thousands of code files is useless. Pass --code to
+ * include source files too, or add specific files by hand at confirm time (the renderer handles
+ * every kind regardless).
  */
 import { readdirSync, statSync, existsSync } from "node:fs";
 import { join, basename, extname, relative } from "node:path";
 import { cp, mkdir, writeFile } from "node:fs/promises";
+import { kindOf, type Kind } from "../template/render.ts";
 
 const SKILL_DIR = join(import.meta.dir, "..");
 const TEMPLATE = join(SKILL_DIR, "template");
-const IGNORE_DIRS = new Set(["node_modules", ".git", "companion", ".next", "dist", "build", ".turbo", "coverage"]);
+const IGNORE_DIRS = new Set(["node_modules", ".git", "companion", ".next", "dist", "build", ".turbo", "coverage", ".cache", "vendor", "__pycache__", ".venv", "target"]);
 
-function walkMarkdown(root: string): string[] {
+const PLANNING_KINDS = new Set<Kind>(["markdown", "text", "csv", "sheet", "pdf", "image"]);
+
+function walkFiles(root: string, includeCode: boolean): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
+    let names: string[]; try { names = readdirSync(dir); } catch { return; }
+    for (const name of names) {
       if (name.startsWith(".") && name !== ".") continue;
       const abs = join(dir, name);
-      const st = statSync(abs);
-      if (st.isDirectory()) { if (!IGNORE_DIRS.has(name)) walk(abs); }
-      else if (extname(name).toLowerCase() === ".md") out.push(abs);
+      let st; try { st = statSync(abs); } catch { continue; }
+      if (st.isDirectory()) { if (!IGNORE_DIRS.has(name)) walk(abs); continue; }
+      const kind = kindOf(name);
+      if (kind === "binary") continue;                         // skip unknown binaries by default
+      if (!includeCode && kind === "code") continue;           // code only with --code
+      out.push(abs);
     }
   };
   walk(root);
@@ -32,9 +45,8 @@ function walkMarkdown(root: string): string[] {
 }
 
 function humanize(s: string): string {
-  return s.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+  return s.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim();
 }
-function titleCase(s: string): string { return humanize(s); }
 
 function firstH1(abs: string): string | null {
   try {
@@ -46,58 +58,61 @@ function firstH1(abs: string): string | null {
 
 function orderKey(file: string): [number, string] {
   const b = basename(file).toLowerCase();
-  if (b === "readme.md") return [-1, b];                       // README first
+  if (b === "readme.md" || b === "readme.txt") return [-1, b];
   const num = b.match(/^(\d+)/);
-  if (num) return [Number(num[1]), b];                         // numbered next, in order
-  return [9999, b];                                            // everything else, alpha
+  if (num) return [Number(num[1]), b];
+  return [9999, b];
 }
 
-function probe(docsRoot: string) {
-  const absRoot = docsRoot;
-  const files = walkMarkdown(absRoot).sort((a, b) => {
+function probe(root: string, includeCode: boolean, max: number) {
+  let files = walkFiles(root, includeCode).sort((a, b) => {
     const [na, sa] = orderKey(a), [nb, sb] = orderKey(b);
     return na !== nb ? na - nb : sa.localeCompare(sb);
   });
 
-  const docs = files.map((abs) => {
-    const rel = relative(absRoot, abs);
+  let dropped = 0;
+  if (files.length > max) { dropped = files.length - max; files = files.slice(0, max); }
+
+  const items = files.map((abs) => {
+    const rel = relative(root, abs);
     const dir = rel.includes("/") ? rel.split("/")[0] : "";
-    const category = dir ? titleCase(dir) : "Overview";
-    const base = basename(abs, ".md");
-    const slug = base.toLowerCase() === "readme" ? "readme" : base.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const title = base.toLowerCase() === "readme" ? "Overview & Index" : (firstH1(abs) || humanize(base));
-    return { slug, title, category, file: rel };
+    const category = dir ? humanize(dir) : "Overview";
+    const base = basename(abs, extname(abs));
+    const kind: Kind = kindOf(abs);
+    const slug = base.toLowerCase() === "readme" ? "readme" : rel.toLowerCase().replace(/\.[^.]+$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const title = base.toLowerCase() === "readme" ? "Overview & Index" : ((kind === "markdown" && firstH1(abs)) || humanize(base));
+    return { slug, title, category, file: rel, kind };
   });
 
   // de-dupe slugs
   const seen = new Map<string, number>();
-  for (const d of docs) {
+  for (const d of items) {
     if (seen.has(d.slug)) { const n = (seen.get(d.slug) || 1) + 1; seen.set(d.slug, n); d.slug = `${d.slug}-${n}`; }
     else seen.set(d.slug, 1);
   }
 
-  const categories = [...new Set(docs.map((d) => d.category))];
+  const categories = [...new Set(items.map((d) => d.category))];
 
-  // best-effort branding from package.json name (repo root assumed = docsRoot or its parent)
-  let heading = "Planning Companion";
-  for (const cand of [join(absRoot, "package.json"), join(absRoot, "..", "package.json")]) {
+  let heading = "Project Companion";
+  for (const cand of [join(root, "package.json"), join(root, "..", "package.json")]) {
     if (existsSync(cand)) {
       try { const pkg = require(cand); if (pkg?.name) { heading = `${humanize(String(pkg.name).replace(/^@[^/]+\//, ""))} · Planning`; break; } } catch {}
     }
   }
 
-  const config = {
+  if (dropped) console.error(`⚠️  ${dropped} more file(s) found beyond --max=${max} and were NOT included. Narrow the root or raise --max, then re-probe.`);
+
+  return {
     title: heading,
     branding: { eyebrow: "Project · Planning Board", heading },
-    docsRootRel: "..",
+    rootRel: "..",
     categories,
-    docs,
+    items,
     decisions: [],
     open_questions: [],
     diagram: { edges: [] },
     theme: defaultTheme(),
   };
-  return config;
 }
 
 function defaultTheme() {
@@ -111,30 +126,32 @@ function defaultTheme() {
   };
 }
 
-async function apply(docsRoot: string, cfgPath: string) {
-  const companion = join(docsRoot, "companion");
+async function apply(root: string, cfgPath: string) {
+  const companion = join(root, "companion");
   await mkdir(companion, { recursive: true });
-  // copy template files (cp filter skips runtime state + node_modules)
   const skip = new Set(["node_modules", "board-state.json", "tasks.json", ".companion-port"]);
-  await cp(TEMPLATE, companion, {
-    recursive: true,
-    filter: (src) => !skip.has(basename(src)),
-  });
-  // write the confirmed config
+  await cp(TEMPLATE, companion, { recursive: true, filter: (src) => !skip.has(basename(src)) });
   const cfg = await Bun.file(cfgPath).json();
   await writeFile(join(companion, "companion.config.json"), JSON.stringify(cfg, null, 2) + "\n");
-  console.log(`✓ scaffolded ${relative(process.cwd(), companion)}`);
+  console.log(`✓ scaffolded ${relative(process.cwd(), companion)} · ${(cfg.items ?? cfg.docs ?? []).length} items`);
   console.log(`Next: cd ${relative(process.cwd(), companion)} && bun install && bun run build-state.ts && bun run server.ts`);
 }
 
-const [, , cmd, a, b] = process.argv;
+const argv = process.argv.slice(2);
+const cmd = argv[0];
+const flags = argv.filter((a) => a.startsWith("--"));
+const pos = argv.slice(1).filter((a) => !a.startsWith("--"));
+const includeCode = flags.includes("--code");
+const maxFlag = flags.find((f) => f.startsWith("--max="));
+const max = maxFlag ? Number(maxFlag.split("=")[1]) : 200;
+
 if (cmd === "probe") {
-  const root = a ? join(process.cwd(), a) : (existsSync(join(process.cwd(), "docs")) ? join(process.cwd(), "docs") : process.cwd());
-  console.log(JSON.stringify(probe(root), null, 2));
+  const root = pos[0] ? join(process.cwd(), pos[0]) : (existsSync(join(process.cwd(), "docs")) ? join(process.cwd(), "docs") : process.cwd());
+  console.log(JSON.stringify(probe(root, includeCode, max), null, 2));
 } else if (cmd === "apply") {
-  if (!a || !b) { console.error("usage: scaffold.ts apply <docsRoot> <configPath>"); process.exit(1); }
-  await apply(join(process.cwd(), a), b);
+  if (!pos[0] || !pos[1]) { console.error("usage: scaffold.ts apply <root> <configPath>"); process.exit(1); }
+  await apply(join(process.cwd(), pos[0]), pos[1]);
 } else {
-  console.error("usage: scaffold.ts probe [docsRoot]  |  scaffold.ts apply <docsRoot> <configPath>");
+  console.error("usage: scaffold.ts probe [root] [--code] [--max=N]  |  scaffold.ts apply <root> <configPath>");
   process.exit(1);
 }

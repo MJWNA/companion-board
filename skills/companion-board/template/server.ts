@@ -11,19 +11,20 @@ import { renderMarkdown } from "./render.ts";
 
 const DIR = import.meta.dir;
 const config = await Bun.file(`${DIR}/companion.config.json`).json();
-const ROOT = join(DIR, config.docsRootRel ?? "..");          // docs root (configurable)
+const ROOT = join(DIR, config.rootRel ?? config.docsRootRel ?? "..");   // project root (configurable)
 const STATE = `${DIR}/board-state.json`;
 const TASKS = `${DIR}/tasks.json`;
 const PORT = Number(process.env.PORT ?? config.port ?? 4318);
 
-const docBySlug = new Map<string, any>(config.docs.map((d: any) => [d.slug, d]));
+const ITEMS = config.items ?? config.docs ?? [];
+const itemBySlug = new Map<string, any>(ITEMS.map((d: any) => [d.slug, d]));
 
 async function stateText(): Promise<string> {
   const f = Bun.file(STATE);
   if (!(await f.exists()))
-    return JSON.stringify({ docs: [], decisions: [], open_questions: [], tasks: [], activity: [], session_active: false, title: config.title, branding: config.branding, theme: config.theme, categories: config.categories, diagram_edges: config.diagram?.edges ?? [] });
+    return JSON.stringify({ items: [], decisions: [], open_questions: [], tasks: [], activity: [], session_active: false, title: config.title, branding: config.branding, theme: config.theme, categories: config.categories, diagram_edges: config.diagram?.edges ?? [] });
   try { return JSON.stringify(JSON.parse(await f.text())); }
-  catch { return JSON.stringify({ docs: [], decisions: [], tasks: [], activity: [], error: "state not valid JSON yet" }); }
+  catch { return JSON.stringify({ items: [], decisions: [], tasks: [], activity: [], error: "state not valid JSON yet" }); }
 }
 
 const STATIC: Record<string, string> = { "/": "index.html", "/app.js": "app.js", "/styles.css": "styles.css" };
@@ -60,13 +61,26 @@ function listen(port: number) {
 
     if (pathname === "/state") return new Response(await stateText(), { headers: { "content-type": "application/json" } });
 
-    if (pathname.startsWith("/docs/")) {
-      const slug = decodeURIComponent(pathname.slice(6));
-      const d = docBySlug.get(slug);
+    // Server-rendered markdown (the only kind we render server-side). Code/CSV/sheets are
+    // rendered client-side from /raw; images & PDFs the browser renders natively from /raw.
+    if (pathname.startsWith("/render/")) {
+      const slug = decodeURIComponent(pathname.slice(8));
+      const d = itemBySlug.get(slug);
       if (!d) return new Response("not found", { status: 404 });
       const md = await Bun.file(join(ROOT, d.file)).text().catch(() => null);
-      if (md == null) return new Response("doc file missing", { status: 404 });
+      if (md == null) return new Response("file missing", { status: 404 });
       return new Response(renderMarkdown(md), { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+
+    // Raw bytes for any artifact — Bun sets content-type by extension, so the browser
+    // renders images/PDFs natively and the client can fetch text/CSV/xlsx to render itself.
+    if (pathname.startsWith("/raw/")) {
+      const slug = decodeURIComponent(pathname.slice(5));
+      const d = itemBySlug.get(slug);
+      if (!d) return new Response("not found", { status: 404 });
+      const file = Bun.file(join(ROOT, d.file));
+      if (!(await file.exists())) return new Response("file missing", { status: 404 });
+      return new Response(file);
     }
 
     if (pathname === "/events") {

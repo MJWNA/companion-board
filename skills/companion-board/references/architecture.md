@@ -4,9 +4,9 @@ Full design reference for the `companion-board` skill. The SKILL.md is the opera
 
 ## The two-file contract
 
-Everything flows through two JSON files in `<docsRoot>/companion/`, both gitignored (runtime state, not source):
+Everything flows through two JSON files in `<root>/companion/`, both gitignored (runtime state, not source):
 
-- **`board-state.json`** (session → UI): the whole render state — docs+summaries, decisions, open_questions, diagram_edges, tasks, activity, branding, theme. The session rewrites it atomically; the server's `fs.watch` pushes it over SSE.
+- **`board-state.json`** (session → UI): the whole render state — items (files of any kind) + summaries, decisions, open_questions, diagram_edges, tasks, activity, branding, theme. The session rewrites it atomically; the server's `fs.watch` pushes it over SSE.
 - **`tasks.json`** (UI → session): an append-only queue. The server only appends; the session is the sole mutator of task status.
 
 ```
@@ -51,7 +51,22 @@ The original project companion relied solely on the `Monitor` tool: an idle sess
 3. Channels is research-preview — guard against protocol drift; the file-queue fallback is the safety net.
 
 ## Discovery heuristics (scripts/scaffold.ts)
-- **Docs:** walk docsRoot (skip `node_modules`/`.git`/`companion`/build dirs), collect `*.md`. Order: README → `^\d+` numbered → alpha.
+- **Files (any kind):** walk the root (skip `node_modules`/`.git`/`companion`/build dirs), collect every renderable file and classify by extension into a `kind` (markdown/text/code/csv/sheet/pdf/image; unknown → binary, skipped). Default scope = planning artifacts (md/text/csv/sheet/pdf/image); `--code` adds source files. Order: README → `^\d+` numbered → alpha. Cap at `--max` (default 200), warn on drop.
+
+## Render matrix (per kind)
+The server is a dumb byte-pipe: `/render/:slug` returns server-rendered HTML for **markdown only** (`Bun.markdown`); `/raw/:slug` returns raw bytes for everything (Bun sets content-type by extension). The client (`app.js → openItem`) renders by kind:
+
+| kind | how |
+|---|---|
+| markdown | fetch `/render` → inject HTML |
+| code / text | fetch `/raw` as text → `<pre><code>` + highlight.js (code) |
+| csv | fetch `/raw` → in-browser RFC-4180 parse → `<table>` |
+| sheet (xlsx/xls/ods) | fetch `/raw` arraybuffer → SheetJS (CDN ESM, client-side) → `<table>` per sheet |
+| image | `<img src="/raw/:slug">` (browser renders natively) |
+| pdf | `<iframe src="/raw/:slug">` (browser renders natively) |
+| binary | download link |
+
+Keeping sheet/csv parsing client-side preserves the zero-dependency, dumb-mirror server (no `xlsx` npm dep in the template).
 - **Categories:** top-level sub-folder name (title-cased); flat files → "Overview".
 - **Title:** first `# H1` in the file, else humanised filename.
 - **Branding:** `package.json` name if present.

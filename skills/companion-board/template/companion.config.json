@@ -1,13 +1,13 @@
 {
-  "title": "Planning Companion",
+  "title": "Project Companion",
   "branding": {
     "eyebrow": "Project · Planning Board",
-    "heading": "Planning Companion"
+    "heading": "Project Companion"
   },
-  "docsRootRel": "..",
+  "rootRel": "..",
   "categories": ["Overview"],
-  "docs": [
-    { "slug": "readme", "title": "Overview & Index", "category": "Overview", "file": "README.md" }
+  "items": [
+    { "slug": "readme", "title": "Overview & Index", "category": "Overview", "file": "README.md", "kind": "markdown" }
   ],
   "decisions": [],
   "open_questions": [],
