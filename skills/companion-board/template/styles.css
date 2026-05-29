@@ -1,0 +1,262 @@
+/* ============================================================================
+   Companion Board — "Editorial Blueprint" theme (default).
+   Paper + ink + accent, drafting-table feel. All colours/fonts are CSS tokens
+   overridable at runtime from companion.config.json (theme.tokens / theme.fonts),
+   injected by app.js. This sheet only styles what app.js emits.
+
+   border-radius is gated behind body.sharp — set theme.sharpEdges:false in
+   config to allow rounded corners; default (true) keeps everything sharp.
+   ========================================================================== */
+
+:root{
+  --navy:#2D3E50; --gold:#D4A84B; --charcoal:#1A1A1A;
+  --paper:#F4F1EA;          /* warmer drafting paper */
+  --paper-2:#FBFAF6;        /* card paper */
+  --ink:#243140;            /* deep ink for display type */
+  --hair:rgba(45,62,80,.20);    /* hairline rules */
+  --hair-soft:rgba(45,62,80,.10);
+  --bp-line:rgba(45,62,80,.06); /* blueprint lattice */
+  --ok:#2e7d4f; --warn:#b9892f; --open:#9a948a;
+  --mono:"Spline Sans Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --display:"Fraunces",Georgia,"Times New Roman",serif;
+  --body:"Hanken Grotesk",system-ui,-apple-system,sans-serif;
+  --shadow:3px 3px 0 rgba(45,62,80,.05);  /* crisp drafting offset, no blur */
+}
+
+*{box-sizing:border-box}
+body.sharp *,body.sharp *::before,body.sharp *::after{border-radius:0 !important} /* gated; see header */
+
+html,body{height:100%}
+body{
+  margin:0; position:relative; min-height:100%;
+  font:15px/1.6 var(--body); color:var(--charcoal);
+  background:var(--paper);
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+
+/* --- atmosphere: blueprint lattice + paper grain (behind everything) --- */
+.bp-grid{
+  position:fixed; inset:0; z-index:-2; pointer-events:none;
+  background-image:
+    linear-gradient(var(--bp-line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--bp-line) 1px,transparent 1px);
+  background-size:32px 32px;
+  -webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.9),rgba(0,0,0,.55));
+          mask-image:linear-gradient(180deg,rgba(0,0,0,.9),rgba(0,0,0,.55));
+}
+.grain{
+  position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.045;
+  mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* --- masthead: light paper, ink + accent, ledger rule --- */
+.masthead{
+  display:flex; justify-content:space-between; align-items:flex-end;
+  padding:22px 28px 16px; background:transparent;
+  border-bottom:1.5px solid var(--navy);
+  position:relative;
+  animation:rise .5s cubic-bezier(.2,.7,.2,1) both;
+}
+.masthead::after{ /* accent under the ink rule */
+  content:""; position:absolute; left:0; right:0; bottom:-4px; height:2px;
+  background:var(--gold); opacity:.9;
+}
+.eyebrow{
+  display:block; font-family:var(--mono); font-size:10.5px; font-weight:500;
+  letter-spacing:.28em; text-transform:uppercase; color:var(--gold);
+  margin-bottom:6px;
+}
+h1{
+  margin:0; font-family:var(--display); font-optical-sizing:auto;
+  font-weight:500; font-size:30px; line-height:1; letter-spacing:-.01em;
+  color:var(--ink);
+}
+.conn{
+  font-family:var(--mono); font-size:11px; letter-spacing:.06em;
+  text-transform:lowercase; color:var(--open); padding:3px 9px;
+  border:1px solid var(--hair); background:var(--paper-2);
+  transition:color .3s, border-color .3s, box-shadow .3s;
+}
+.conn[data-state="live"]{ color:var(--ok); border-color:rgba(46,125,79,.4);
+  box-shadow:0 0 0 0 rgba(46,125,79,.45); animation:livepulse 2.2s ease-out infinite; }
+.conn[data-state="queued"]{ color:var(--warn); border-color:rgba(185,137,47,.4); }
+.conn[data-state="reconnecting"],.conn[data-state="connecting"]{ color:var(--open); }
+
+/* --- ledger tabs --- */
+.tabs{
+  display:flex; gap:0; padding:0 20px; background:transparent;
+  border-bottom:1px solid var(--hair);
+  animation:rise .5s cubic-bezier(.2,.7,.2,1) .06s both;
+}
+.tabs button{
+  background:transparent; color:var(--navy); border:0;
+  border-right:1px solid var(--hair-soft);
+  font-family:var(--mono); font-size:11px; font-weight:500;
+  letter-spacing:.14em; text-transform:uppercase;
+  padding:13px 20px; cursor:pointer; position:relative; opacity:.62;
+  transition:opacity .2s, background .2s;
+}
+.tabs button:first-child{border-left:1px solid var(--hair-soft)}
+.tabs button:hover{opacity:1; background:var(--paper-2)}
+.tabs button.active{opacity:1; background:var(--paper-2); color:var(--ink)}
+.tabs button.active::after{
+  content:""; position:absolute; left:0; right:0; bottom:-1px; height:3px; background:var(--gold);
+}
+
+/* --- panes --- */
+.pane{display:none; padding:28px}
+.pane.active{display:block}
+#docs.active{display:grid; grid-template-columns:248px 1fr 312px; gap:22px; align-items:start}
+
+/* --- cards: paper sheet, accent top rule, crisp drafting shadow --- */
+.card{
+  background:var(--paper-2); border:1px solid var(--hair);
+  border-top:2px solid var(--gold);
+  padding:20px 22px; margin-bottom:22px; box-shadow:var(--shadow);
+}
+.card h2{
+  margin:0 0 14px; font-family:var(--display); font-weight:500;
+  font-size:18px; letter-spacing:-.005em; color:var(--ink);
+}
+
+/* --- decisions --- */
+.decisions,.questions{list-style:none; margin:0; padding:0}
+.chip{
+  display:block; padding:10px 12px; margin:8px 0; background:var(--paper);
+  border:1px solid var(--hair-soft); border-left:3px solid var(--open);
+  transition:border-color .25s, transform .15s;
+}
+.chip:hover{transform:translateX(2px)}
+.chip b{font-family:var(--mono); font-size:12px; color:var(--ink); margin-right:8px; letter-spacing:.04em}
+.chip .note{display:block; font-size:12.5px; color:#6b6256; margin-top:4px; line-height:1.5}
+.chip.is-decided{border-left-color:var(--gold)}
+.chip.is-recommended{border-left-color:var(--warn)}
+.chip.is-open{border-left-color:var(--open)}
+
+.questions li{padding:9px 0; border-bottom:1px solid var(--hair-soft)}
+.questions li:last-child{border-bottom:0}
+.questions li b{font-family:var(--mono); font-size:12px; color:var(--ink); margin-right:8px}
+.questions em{color:var(--navy); font-style:normal; font-weight:600}
+
+/* --- kanban: thin-ruled columns, no fills --- */
+.kanban{display:grid; grid-template-columns:repeat(3,1fr); gap:0}
+.kanban .lane{padding:0 16px; border-right:1px solid var(--hair-soft)}
+.kanban .lane:first-child{padding-left:0}
+.kanban .lane:last-child{border-right:0; padding-right:0}
+.lane h3{
+  margin:0 0 10px; font-family:var(--mono); font-size:11px; font-weight:600;
+  letter-spacing:.12em; text-transform:uppercase; color:var(--navy);
+  padding-bottom:6px; border-bottom:1.5px solid var(--hair);
+}
+.task{
+  background:var(--paper); border:1px solid var(--hair-soft); border-left:3px solid var(--navy);
+  padding:11px 12px; margin:8px 0; font-size:13px; line-height:1.5;
+}
+.task .ttype{
+  display:inline-block; font-family:var(--mono); font-size:9.5px; font-weight:600;
+  letter-spacing:.1em; text-transform:uppercase; color:var(--gold); margin-right:8px;
+}
+.task .result{margin-top:8px; font-size:12px; color:#6b6256; border-top:1px solid var(--hair-soft); padding-top:7px}
+/* gentle "working" shimmer — middle lane (Queued · Working · Done) */
+.kanban .lane:nth-child(2) .task{
+  border-left-color:var(--gold);
+  background:linear-gradient(100deg,var(--paper) 30%,rgba(212,168,75,.10) 50%,var(--paper) 70%);
+  background-size:220% 100%; animation:shimmer 2.4s ease-in-out infinite;
+}
+
+/* --- doc rail --- */
+.rail .cat{margin-bottom:18px}
+.rail h4{
+  margin:0 0 8px; font-family:var(--mono); font-size:10.5px; font-weight:600;
+  letter-spacing:.14em; text-transform:uppercase; color:var(--gold);
+}
+.docitem{
+  display:block; width:100%; text-align:left; background:var(--paper-2);
+  border:1px solid var(--hair-soft); border-left:2px solid transparent;
+  padding:10px 11px; margin:5px 0; font:inherit; cursor:pointer;
+  transition:border-color .2s, transform .15s, background .2s;
+}
+.docitem:hover{border-left-color:var(--gold); transform:translateX(3px); background:#fff}
+.docitem .sum{display:block; font-size:11px; color:#7a7264; margin-top:4px; line-height:1.45}
+
+/* --- doc viewer (rendered markdown) --- */
+.docview{background:var(--paper-2); border:1px solid var(--hair); box-shadow:var(--shadow); padding:30px 34px; min-height:240px; max-width:78ch}
+.docview .empty{padding:0}
+.docview h1{font-family:var(--display); font-weight:600; font-size:27px; line-height:1.15; color:var(--ink); margin:0 0 .5em}
+.docview h2{font-family:var(--display); font-weight:500; font-size:21px; color:var(--ink); margin:1.6em 0 .5em; padding-bottom:.2em; border-bottom:1px solid var(--hair-soft)}
+.docview h3{font-family:var(--display); font-weight:500; font-size:17px; color:var(--navy); margin:1.3em 0 .4em}
+.docview h4{font-family:var(--mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--navy); margin:1.2em 0 .4em}
+.docview p{margin:0 0 1em}
+.docview a{color:var(--navy); text-decoration:underline; text-underline-offset:2px; text-decoration-color:var(--gold)}
+.docview a:hover{color:var(--gold)}
+.docview strong{color:var(--ink)}
+.docview code{font-family:var(--mono); font-size:12.5px; background:var(--paper); border:1px solid var(--hair-soft); padding:1px 5px}
+.docview pre{background:#212d3a; color:#e7ecf2; padding:16px 18px; overflow:auto; font-size:12.5px; line-height:1.55; box-shadow:var(--shadow)}
+.docview pre code{background:none; border:0; padding:0; color:inherit}
+.docview blockquote{margin:1em 0; padding:.4em 1em; border-left:3px solid var(--gold); background:var(--paper); color:#5f5749; font-style:italic}
+.docview ul,.docview ol{margin:0 0 1em; padding-left:1.4em}
+.docview li{margin:.25em 0}
+.docview hr{border:0; border-top:1px solid var(--hair); margin:1.8em 0}
+.docview table{border-collapse:collapse; width:100%; margin:1em 0; font-size:13.5px}
+.docview th,.docview td{border:1px solid var(--hair); padding:7px 10px; text-align:left}
+.docview th{background:var(--paper); font-family:var(--mono); font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:var(--navy)}
+
+/* --- activity feed --- */
+.feed{list-style:none; margin:0; padding:0}
+.feed li{display:flex; gap:12px; align-items:baseline; padding:10px 0; border-bottom:1px solid var(--hair-soft)}
+.feed .ic{flex:0 0 auto; font-size:14px}
+.feed .tx{flex:1 1 auto}
+.feed time{flex:0 0 auto; font-family:var(--mono); font-size:10.5px; color:#9a948a; letter-spacing:.03em}
+
+.empty{color:#9a948a; padding:24px 0; font-family:var(--mono); font-size:12px; letter-spacing:.04em}
+
+/* --- submit boxes --- */
+.submit-rail{display:flex; flex-direction:column; gap:14px}
+.submit-box{background:var(--paper-2); border:1px solid var(--hair); border-top:2px solid var(--navy); padding:12px 13px; box-shadow:var(--shadow)}
+.submit-box h4{margin:0 0 8px; font-family:var(--mono); font-size:11px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--navy)}
+.submit-box textarea, #global-research{
+  width:100%; min-height:66px; resize:vertical; background:var(--paper);
+  border:1px solid var(--hair); padding:8px 9px; font:inherit; font-size:13.5px; color:var(--charcoal);
+  transition:border-color .2s, box-shadow .2s; margin-bottom:8px;
+}
+.submit-box textarea:focus, #global-research:focus{
+  outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(212,168,75,.22);
+}
+.send{
+  background:var(--navy); color:#fff; border:0; padding:9px 16px; cursor:pointer;
+  font-family:var(--mono); font-size:11px; font-weight:500; letter-spacing:.08em; text-transform:uppercase;
+  transition:background .2s, color .2s, transform .1s;
+}
+.send:hover{background:var(--gold); color:var(--ink)}
+.send:active{transform:translateY(1px)}
+.send:disabled{opacity:.55; cursor:default}
+
+/* --- live decision diagram: faint grid, status-coloured nodes --- */
+#diagram .diagram-host{
+  background-image:
+    linear-gradient(var(--bp-line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--bp-line) 1px,transparent 1px);
+  background-size:24px 24px; padding:8px; overflow:auto;
+}
+#diagram .diagram-host svg{max-width:100%; height:auto}
+.diagram-host .node rect,.diagram-host .node polygon{transition:fill .4s, stroke .4s, stroke-width .2s}
+.diagram-host .node.is-decided rect,.diagram-host .node.is-decided polygon{fill:#f6ecd4; stroke:var(--gold); stroke-width:2px}
+.diagram-host .node.is-recommended rect,.diagram-host .node.is-recommended polygon{fill:#fbf2dd; stroke:var(--warn); stroke-width:1.5px}
+.diagram-host .node.is-open rect,.diagram-host .node.is-open polygon{fill:#efece6; stroke:var(--open); stroke-dasharray:4 3}
+.diagram-host .node.active rect{stroke-width:3px}
+.diagram-host .edgePath path{stroke:var(--navy); opacity:.5}
+.diagram-host .nodeLabel{font-family:var(--mono)!important; font-size:12px!important; color:var(--ink)!important}
+
+/* --- motion --- */
+@keyframes rise{from{opacity:0; transform:translateY(-8px)} to{opacity:1; transform:none}}
+@keyframes livepulse{
+  0%{box-shadow:0 0 0 0 rgba(46,125,79,.4)}
+  70%{box-shadow:0 0 0 6px rgba(46,125,79,0)}
+  100%{box-shadow:0 0 0 0 rgba(46,125,79,0)}
+}
+@keyframes shimmer{0%{background-position:160% 0} 100%{background-position:-60% 0}}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important; transition:none!important}
+}

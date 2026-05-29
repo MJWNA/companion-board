@@ -1,0 +1,12 @@
+{
+  "name": "companion-board-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build-state": "bun run build-state.ts",
+    "serve": "bun run server.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

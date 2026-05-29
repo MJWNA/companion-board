@@ -1,0 +1,32 @@
+{
+  "title": "Planning Companion",
+  "branding": {
+    "eyebrow": "Project · Planning Board",
+    "heading": "Planning Companion"
+  },
+  "docsRootRel": "..",
+  "categories": ["Overview"],
+  "docs": [
+    { "slug": "readme", "title": "Overview & Index", "category": "Overview", "file": "README.md" }
+  ],
+  "decisions": [],
+  "open_questions": [],
+  "diagram": { "edges": [] },
+  "theme": {
+    "fonts": {
+      "display": "Fraunces",
+      "body": "Hanken Grotesk",
+      "mono": "Spline Sans Mono",
+      "googleFontsHref": "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Hanken+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap"
+    },
+    "tokens": {
+      "--navy": "#2D3E50",
+      "--gold": "#D4A84B",
+      "--charcoal": "#1A1A1A",
+      "--paper": "#F4F1EA",
+      "--paper-2": "#FBFAF6",
+      "--ink": "#243140"
+    },
+    "sharpEdges": true
+  }
+}

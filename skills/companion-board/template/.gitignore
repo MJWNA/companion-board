@@ -1,0 +1,7 @@
+# runtime state — not source
+board-state.json
+board-state.json.tmp
+tasks.json
+tasks.json.tmp
+.companion-port
+node_modules/

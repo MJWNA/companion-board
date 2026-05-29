@@ -1,0 +1,11 @@
+# runtime state from any locally-scaffolded test companion
+**/board-state.json
+**/tasks.json
+**/*.tmp
+**/.companion-port
+
+# deps
+node_modules/
+
+# os
+.DS_Store

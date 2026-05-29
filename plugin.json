@@ -1,0 +1,28 @@
+{
+  "name": "companion-board",
+  "version": "0.1.0",
+  "description": "Scaffold a live local planning companion for any repo's doc set — renders docs + tracks decisions + dispatches typed tasks to a running Claude Code session. Dumb-mirror Bun server, session is the brain.",
+  "skills": [
+    { "name": "companion-board", "path": "skills/companion-board/SKILL.md" }
+  ],
+  "mcp_servers": {
+    "companion_channel": {
+      "command": "bun",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/channel/companion-channel.ts"]
+    }
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.ts\"",
+            "timeout": 20,
+            "statusMessage": "Checking companion boards…"
+          }
+        ]
+      }
+    ]
+  }
+}

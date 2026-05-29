@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Companion Board</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Theme font link is injected at runtime from /config (theme.fonts.googleFontsHref). -->
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11/styles/github.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/idiomorph@0.7.3/dist/idiomorph.min.js"></script>
+</head>
+<body>
+  <div class="bp-grid" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <header class="masthead">
+    <div class="brand"><span class="eyebrow" id="eyebrow"></span><h1 id="heading">Companion Board</h1></div>
+    <div id="conn" class="conn" data-state="connecting">connecting…</div>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Modes">
+    <button data-tab="overview" class="active">Overview</button>
+    <button data-tab="docs">Docs</button>
+    <button data-tab="research">Research</button>
+    <button data-tab="activity">Activity</button>
+  </nav>
+  <main id="app">
+    <section id="overview" class="pane active"></section>
+    <section id="docs" class="pane"></section>
+    <section id="research" class="pane"></section>
+    <section id="activity" class="pane"></section>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
