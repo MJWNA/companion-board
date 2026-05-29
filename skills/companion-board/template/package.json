@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build-state": "bun run build-state.ts",
-    "serve": "bun run server.ts"
+    "serve": "bun run server.ts",
+    "test": "bun test"
   },
   "devDependencies": {
     "@types/bun": "latest"

@@ -23,8 +23,6 @@ const SKILL_DIR = join(import.meta.dir, "..");
 const TEMPLATE = join(SKILL_DIR, "template");
 const IGNORE_DIRS = new Set(["node_modules", ".git", "companion", ".next", "dist", "build", ".turbo", "coverage", ".cache", "vendor", "__pycache__", ".venv", "target"]);
 
-const PLANNING_KINDS = new Set<Kind>(["markdown", "text", "csv", "sheet", "pdf", "image"]);
-
 function walkFiles(root: string, includeCode: boolean): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
